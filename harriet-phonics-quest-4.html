@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"/>
+<title>Harriets Phonics Quest 🦊</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;background:#1B5E3B;overflow:hidden;font-family:'Segoe UI',Arial,sans-serif;touch-action:manipulation;}
+#app{width:100vw;height:100vh;position:relative;overflow:hidden;display:flex;flex-direction:column;}
+
+/* Animations */
+@keyframes bounceIn{0%{transform:scale(0.3);opacity:0;}60%{transform:scale(1.1);}80%{transform:scale(0.95);}100%{transform:scale(1);opacity:1;}}
+@keyframes slideUp{from{transform:translateY(60px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+@keyframes slideDown{from{transform:translateY(-40px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+@keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.06);}}
+@keyframes wiggle{0%,100%{transform:rotate(0deg);}25%{transform:rotate(-8deg);}75%{transform:rotate(8deg);}}
+@keyframes fall{0%{transform:translateY(-5vh) rotate(0deg);opacity:1;}100%{transform:translateY(105vh) rotate(540deg);opacity:0;}}
+@keyframes hpPop{0%{transform:translate(-50%,-50%) scale(0.2);opacity:0;}60%{transform:translate(-50%,-50%) scale(1.15);opacity:1;}100%{transform:translate(-50%,-50%) scale(1);opacity:1;}}
+@keyframes correctFlash{0%,100%{background:white;}50%{background:#C5DDD0;}}
+@keyframes shake{0%,100%{transform:translateX(0);}20%{transform:translateX(-10px);}40%{transform:translateX(10px);}60%{transform:translateX(-8px);}80%{transform:translateX(8px);}}
+@keyframes starSpin{0%{transform:rotate(0deg) scale(1);}50%{transform:rotate(180deg) scale(1.3);}100%{transform:rotate(360deg) scale(1);}}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+
+button{cursor:pointer;border:none;font-family:inherit;transition:transform .12s,filter .12s;}
+button:active{transform:scale(0.94)!important;}
+/* Extra bottom padding so tiiny.host banner never hides buttons */
+.btn-safe{padding-bottom:56px !important;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.onerror=function(msg,s,l){
+  document.getElementById('app').innerHTML='<div style="color:#C9A84C;padding:30px;font-size:1.2rem;background:#1B5E3B;min-height:100vh;">Error: '+msg+' (line '+l+')</div>';
+  return true;
+};
+
+// Load fonts async
+(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Lexend:wght@400;500;600&display=swap';document.head.appendChild(l);})();
+
+var FF="'Fredoka','Segoe UI',Arial,sans-serif";
+var LX="'Lexend','Segoe UI',Arial,sans-serif";
+
+var C={
+  green:"#1B5E3B",greenMid:"#2D7A55",greenDark:"#0F4428",greenPale:"#B8D9C8",
+  gold:"#C9A84C",goldDark:"#8A6820",goldPale:"#E8C96A",
+  navy:"#1A2B4A",navyMid:"#2E4272",
+  cream:"#FAFAF5",creamAlt:"#F0F4EC",creamMid:"#E4EBE1",creamDark:"#C8D5C2",
+  textDark:"#1A3328",textMid:"#2D5042",textMute:"#4A7A5A",
+  rose:"#E8756A",rosePale:"#FDECEA"
+};
+
+// ── WORLDS ──────────────────────────────────────────────────────────────────
+// Each world = a themed adventure with ~6 stops
+var WORLDS=[
+  {id:1,name:"Enchanted Forest",emoji:"🌳",bg:"linear-gradient(160deg,#0D3B22,#1B5E3B,#2D7A55)",stops:["🌱","🍄","🦔","🦋","🌺","🏰"],color:"#2D7A55"},
+  {id:2,name:"Sunny Beach",emoji:"🏖️",bg:"linear-gradient(160deg,#1A4A6B,#1E6FA0,#F4A640)",stops:["🌊","🐚","🦀","⛵","🐬","🌅"],color:"#1E6FA0"},
+  {id:3,name:"Snowy Mountains",emoji:"🏔️",bg:"linear-gradient(160deg,#1A2B4A,#2E4272,#5B8DD9)",stops:["❄️","🎿","🐧","⛄","🦅","🏔️"],color:"#2E4272"},
+  {id:4,name:"Magic Castle",emoji:"🏰",bg:"linear-gradient(160deg,#3D1A5E,#6B2FA0,#C9A84C)",stops:["🗝️","🐉","✨","🪄","👑","🌟"],color:"#6B2FA0"},
+];
+
+var HINTS={
+  "ai":"say 'ay' like in day","ee":"say 'ee' like in bee",
+  "igh":"say 'ie' like in pie","oa":"say 'oh' like in go",
+  "oo":"say 'oo' like in zoo","ar":"say 'ar' like in car",
+  "or":"say 'or' like in door","ur":"say 'ur' like in fur",
+  "ow":"say 'ow' like in cow","oi":"say 'oy' like in boy",
+  "ear":"say 'ear' like in hear","air":"say 'air' like in hair",
+  "er":"say 'er' like in butter","ing":"say 'ing' like in sing",
+  "ed":"say 'ed' like in jumped","est":"say 'est' like in best",
+  "mm":"double m — mmm","tt":"double t","bb":"double b",
+  "gg":"double g","dd":"double d","rr":"double r","pp":"double p","nn":"double n",
+  "u":"short u like in cup","a":"short a like in cat",
+  "e":"short e like in bed","i":"short i like in sit","o":"short o like in dog"
+};
+
+var LEVELS=[
+  {id:1,name:"Week 1",desc:"ai · ee · igh · oa",phase:"Phase 3",
+   tricky:["was","you","they","my","are","sure","pure"],
+   words:[
+    {w:"tail",s:["t","ai","l"],h:"ai"},{w:"rain",s:["r","ai","n"],h:"ai"},{w:"paid",s:["p","ai","d"],h:"ai"},{w:"sail",s:["s","ai","l"],h:"ai"},{w:"wait",s:["w","ai","t"],h:"ai"},{w:"main",s:["m","ai","n"],h:"ai"},
+    {w:"deep",s:["d","ee","p"],h:"ee"},{w:"seed",s:["s","ee","d"],h:"ee"},{w:"feet",s:["f","ee","t"],h:"ee"},{w:"keep",s:["k","ee","p"],h:"ee"},{w:"tree",s:["t","r","ee"],h:"ee"},{w:"see",s:["s","ee"],h:"ee"},
+    {w:"high",s:["h","igh"],h:"igh"},{w:"night",s:["n","igh","t"],h:"igh"},{w:"light",s:["l","igh","t"],h:"igh"},{w:"right",s:["r","igh","t"],h:"igh"},
+    {w:"boat",s:["b","oa","t"],h:"oa"},{w:"coat",s:["c","oa","t"],h:"oa"},{w:"road",s:["r","oa","d"],h:"oa"},{w:"soap",s:["s","oa","p"],h:"oa"},
+   ]},
+  {id:2,name:"Week 2",desc:"oo · ar · or",phase:"Phase 3",
+   tricky:["was","you","they","my","are","sure","pure"],
+   words:[
+    {w:"moon",s:["m","oo","n"],h:"oo"},{w:"food",s:["f","oo","d"],h:"oo"},{w:"cool",s:["c","oo","l"],h:"oo"},{w:"boot",s:["b","oo","t"],h:"oo"},{w:"book",s:["b","oo","k"],h:"oo"},{w:"look",s:["l","oo","k"],h:"oo"},{w:"cook",s:["c","oo","k"],h:"oo"},
+    {w:"dark",s:["d","ar","k"],h:"ar"},{w:"park",s:["p","ar","k"],h:"ar"},{w:"farm",s:["f","ar","m"],h:"ar"},{w:"car",s:["c","ar"],h:"ar"},{w:"star",s:["s","t","ar"],h:"ar"},{w:"hard",s:["h","ar","d"],h:"ar"},
+    {w:"born",s:["b","or","n"],h:"or"},{w:"fork",s:["f","or","k"],h:"or"},{w:"corn",s:["c","or","n"],h:"or"},{w:"sort",s:["s","or","t"],h:"or"},
+   ]},
+  {id:3,name:"Week 3",desc:"ur · ow · oi · ear",phase:"Phase 3",
+   tricky:["was","you","they","my","all","are"],
+   words:[
+    {w:"curl",s:["c","ur","l"],h:"ur"},{w:"burn",s:["b","ur","n"],h:"ur"},{w:"turn",s:["t","ur","n"],h:"ur"},{w:"hurt",s:["h","ur","t"],h:"ur"},{w:"surf",s:["s","ur","f"],h:"ur"},
+    {w:"cow",s:["c","ow"],h:"ow"},{w:"now",s:["n","ow"],h:"ow"},{w:"down",s:["d","ow","n"],h:"ow"},{w:"town",s:["t","ow","n"],h:"ow"},
+    {w:"coin",s:["c","oi","n"],h:"oi"},{w:"join",s:["j","oi","n"],h:"oi"},{w:"soil",s:["s","oi","l"],h:"oi"},{w:"boil",s:["b","oi","l"],h:"oi"},
+    {w:"ear",s:["ear"],h:"ear"},{w:"dear",s:["d","ear"],h:"ear"},{w:"hear",s:["h","ear"],h:"ear"},{w:"near",s:["n","ear"],h:"ear"},{w:"fear",s:["f","ear"],h:"ear"},{w:"year",s:["y","ear"],h:"ear"},
+   ]},
+  {id:4,name:"Week 4",desc:"air · er · doubles",phase:"Phase 3",
+   tricky:["was","you","they","are","sure","pure"],
+   words:[
+    {w:"chair",s:["ch","air"],h:"air"},{w:"fair",s:["f","air"],h:"air"},{w:"hair",s:["h","air"],h:"air"},{w:"pair",s:["p","air"],h:"air"},{w:"stair",s:["s","t","air"],h:"air"},
+    {w:"her",s:["h","er"],h:"er"},{w:"fern",s:["f","er","n"],h:"er"},{w:"term",s:["t","er","m"],h:"er"},
+    {w:"hammer",s:["h","a","mm","er"],h:"mm"},{w:"letter",s:["l","e","tt","er"],h:"tt"},{w:"rabbit",s:["r","a","bb","i","t"],h:"bb"},{w:"kitten",s:["k","i","tt","e","n"],h:"tt"},{w:"muddy",s:["m","u","dd","y"],h:"dd"},{w:"carrot",s:["c","a","rr","o","t"],h:"rr"},{w:"butter",s:["b","u","tt","er"],h:"tt"},{w:"happy",s:["h","a","pp","y"],h:"pp"},
+   ]},
+  {id:5,name:"Week 5",desc:"Longer words",phase:"Phase 3",
+   tricky:["was","you","they","my","all","are","sure","pure"],
+   words:[
+    {w:"farmyard",s:["f","ar","m","y","ar","d"],h:"ar"},{w:"raincoat",s:["r","ai","n","c","oa","t"],h:"ai"},{w:"moonlight",s:["m","oo","n","l","igh","t"],h:"igh"},{w:"starlight",s:["s","t","ar","l","igh","t"],h:"ar"},{w:"haircut",s:["h","air","c","u","t"],h:"air"},{w:"turnip",s:["t","ur","n","i","p"],h:"ur"},{w:"downtown",s:["d","ow","n","t","ow","n"],h:"ow"},{w:"teapot",s:["t","ee","p","o","t"],h:"ee"},{w:"popcorn",s:["p","o","p","c","or","n"],h:"or"},{w:"earring",s:["ear","r","i","ng"],h:"ear"},{w:"upstairs",s:["u","p","s","t","air","s"],h:"air"},
+   ]},
+  {id:6,name:"Spring 2",desc:"Review + plurals",phase:"Phase 3",
+   tricky:["was","you","they","my","all","are","sure","pure"],
+   words:[
+    {w:"coins",s:["c","oi","n","s"],h:"oi"},{w:"boats",s:["b","oa","t","s"],h:"oa"},{w:"farms",s:["f","ar","m","s"],h:"ar"},{w:"trees",s:["t","r","ee","s"],h:"ee"},{w:"nights",s:["n","igh","t","s"],h:"igh"},{w:"stars",s:["s","t","ar","s"],h:"ar"},{w:"rooms",s:["r","oo","m","s"],h:"oo"},{w:"cartoon",s:["c","ar","t","oo","n"],h:"ar"},{w:"downhill",s:["d","ow","n","h","i","l"],h:"ow"},{w:"eardrum",s:["ear","d","r","u","m"],h:"ear"},
+   ]},
+  {id:7,name:"Ph4 Clusters",desc:"Consonant clusters",phase:"Phase 4",
+   tricky:["said","so","have","like","some","come","do","were","here","little","when","what","one","out"],
+   words:[
+    {w:"jump",s:["j","u","m","p"],h:"u"},{w:"went",s:["w","e","n","t"],h:"e"},{w:"milk",s:["m","i","l","k"],h:"i"},{w:"lamp",s:["l","a","m","p"],h:"a"},{w:"soft",s:["s","o","f","t"],h:"o"},{w:"frog",s:["f","r","o","g"],h:"o"},{w:"clap",s:["c","l","a","p"],h:"a"},{w:"drip",s:["d","r","i","p"],h:"i"},{w:"slip",s:["s","l","i","p"],h:"i"},{w:"step",s:["s","t","e","p"],h:"e"},{w:"drum",s:["d","r","u","m"],h:"u"},{w:"lost",s:["l","o","s","t"],h:"o"},{w:"band",s:["b","a","n","d"],h:"a"},{w:"gift",s:["g","i","f","t"],h:"i"},
+   ]},
+  {id:8,name:"Ph4 Suffixes",desc:"–ing · –ed · –est",phase:"Phase 4",
+   tricky:["said","so","have","like","some","come","do","were","here","little","when","what","one","out"],
+   words:[
+    {w:"jumping",s:["j","u","m","p","ing"],h:"ing"},{w:"helping",s:["h","e","l","p","ing"],h:"ing"},{w:"melting",s:["m","e","l","t","ing"],h:"ing"},{w:"jumped",s:["j","u","m","p","ed"],h:"ed"},{w:"helped",s:["h","e","l","p","ed"],h:"ed"},{w:"melted",s:["m","e","l","t","ed"],h:"ed"},{w:"softest",s:["s","o","f","t","est"],h:"est"},{w:"fastest",s:["f","a","s","t","est"],h:"est"},{w:"coldest",s:["c","o","l","d","est"],h:"est"},{w:"raindrops",s:["r","ai","n","d","r","o","p","s"],h:"ai"},{w:"moonbeam",s:["m","oo","n","b","ee","m"],h:"oo"},{w:"starfish",s:["s","t","ar","f","i","sh"],h:"ar"},{w:"frightened",s:["f","r","igh","t","e","n","ed"],h:"igh"},
+   ]},
+];
+
+var PRAISE=["Brilliant! 🌟","Amazing! 🍀","Super star! ⭐","Fantastic! 🎉","Wonderful! 🌿","Great job! 🏆","Perfect! ✨","Hooray! 🌻","Marvellous! 🦊","Splendid! 🌈","You rock! 🎸","Superb! 💫"];
+var TRY=["Good try! 🌱","Keep going! 🌿","Nearly! 💪","You can do it! 🍀","Almost! 🌟"];
+var STICKERS=["⭐","🌟","✨","🏅","🍀","🌈","🦋","🌸","🎀","🏆","💎","🦊","🎉","💛","🌻"];
+
+function pick(a){return a[Math.floor(Math.random()*a.length)];}
+function getLvl(id){return LEVELS.find(function(l){return l.id===id;})||LEVELS[0];}
+function getWord(lid){var lv=getLvl(lid);return pick(lv.words);}
+function getTricky(lid){var lv=getLvl(lid);return pick(lv.tricky);}
+function el(tag,css,txt){var e=document.createElement(tag);if(css)Object.assign(e.style,css);if(txt!==undefined)e.textContent=txt;return e;}
+
+// ── AUDIO ────────────────────────────────────────────────────────────────────
+var AUD=(function(){
+  var ctx=null,master=null;
+  function init(){
+    if(ctx)return;
+    try{ctx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
+    master=ctx.createGain();master.gain.value=0.3;master.connect(ctx.destination);
+  }
+  function unlock(){
+    // iOS Safari requires audio context to be resumed after a user gesture
+    if(!ctx)init();
+    if(ctx&&ctx.state==="suspended"){ctx.resume();}
+    // Play a silent buffer to fully unlock on iOS
+    try{
+      var buf=ctx.createBuffer(1,1,22050);
+      var src=ctx.createBufferSource();
+      src.buffer=buf;src.connect(ctx.destination);src.start(0);
+    }catch(e){}
+  }
+  // Attach unlock to the very first touch/click on the page
+  function setupUnlock(){
+    function onFirst(){
+      unlock();
+      document.removeEventListener('touchstart',onFirst,true);
+      document.removeEventListener('mousedown',onFirst,true);
+    }
+    document.addEventListener('touchstart',onFirst,true);
+    document.addEventListener('mousedown',onFirst,true);
+  }
+  setupUnlock();
+  function beep(f1,f2,dur,vol,type){
+    if(!ctx)init();
+    if(ctx&&ctx.state==="suspended")ctx.resume();
+    if(!ctx)return;
+    var o=ctx.createOscillator(),g=ctx.createGain();
+    o.type=type||"triangle";o.frequency.setValueAtTime(f1,ctx.currentTime);
+    if(f2&&f2!==f1)o.frequency.exponentialRampToValueAtTime(f2,ctx.currentTime+dur);
+    g.gain.setValueAtTime(vol,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+dur+0.05);
+    o.connect(g);g.connect(master||ctx.destination);
+    o.start(ctx.currentTime);o.stop(ctx.currentTime+dur+0.1);
+  }
+  return{
+    correct:function(){
+      var notes=[261,329,392,523];
+      notes.forEach(function(f,i){setTimeout(function(){beep(f,f,0.18,0.4,"triangle");},i*90);});
+    },
+    hp:function(){
+      var notes=[261,329,392,523,659];
+      notes.forEach(function(f,i){setTimeout(function(){beep(f,f,0.22,0.35,"triangle");},i*80);});
+    },
+    wrong:function(){beep(200,160,0.3,0.25,"sawtooth");},
+    tap:function(){beep(440,440,0.08,0.2,"triangle");},
+    advance:function(){beep(392,523,0.25,0.3,"triangle");setTimeout(function(){beep(523,659,0.2,0.25,"triangle");},200);},
+    complete:function(){
+      var seq=[261,329,392,261,329,392,523,659,784];
+      seq.forEach(function(f,i){setTimeout(function(){beep(f,f,0.2,0.3,"triangle");},i*100);});
+    }
+  };
+})();
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+var S={
+  screen:"welcome",       // welcome | worldselect | playing | levelselect
+  levelId:1,
+  worldIdx:0,
+  position:0,            // 0-5 stops along the world path
+  totalHP:0,
+  sessionHP:0,
+  wordsCorrect:0,
+  wordsTotal:0,
+  // card state
+  card:null,             // {word, isTricky}
+  cardState:"show",      // show | hint | sounds | result
+  resultCorrect:false,
+  cardAnim:false,
+};
+
+function go(updates){Object.assign(S,typeof updates==="function"?updates(S):updates);render();}
+
+// ── STICKER BURST ─────────────────────────────────────────────────────────────
+function burstStickers(){
+  var b=el('div',{position:"fixed",inset:"0",pointerEvents:"none",zIndex:"999",overflow:"hidden"});
+  for(var i=0;i<16;i++){
+    var s=el('span',{position:"absolute",top:"-5%",left:(3+Math.random()*94)+"%",fontSize:(1.6+Math.random()*1.4)+"rem"});
+    s.textContent=STICKERS[i%STICKERS.length];
+    var dur=(1.4+Math.random()*0.8).toFixed(2),delay=(Math.random()*0.4).toFixed(2);
+    s.style.animation="fall "+dur+"s ease-in "+delay+"s forwards";
+    b.appendChild(s);
+  }
+  document.body.appendChild(b);setTimeout(function(){b.remove();},3000);
+}
+
+// ── HP POPUP ──────────────────────────────────────────────────────────────────
+function showHPPopup(){
+  var p=el('div',{position:"fixed",top:"50%",left:"50%",zIndex:"998",pointerEvents:"none",
+    background:"linear-gradient(135deg,"+C.goldDark+","+C.gold+")",
+    border:"4px solid "+C.goldDark,borderRadius:"24px",padding:"18px 32px",
+    textAlign:"center",boxShadow:"0 10px 40px rgba(0,0,0,.5)",
+    animation:"hpPop 0.4s cubic-bezier(.34,1.56,.64,1) forwards"});
+  p.appendChild(el('div',{fontSize:"2.5rem",marginBottom:"6px"},"🏠"));
+  p.appendChild(el('div',{fontFamily:FF,fontSize:"1.5rem",fontWeight:"700",color:C.cream},"+1 Daddy House Point!"));
+  p.appendChild(el('div',{fontFamily:LX,fontSize:"0.85rem",color:"rgba(255,255,255,.85)",marginTop:"4px"},"Harriet is amazing! ⭐"));
+  document.body.appendChild(p);
+  setTimeout(function(){p.remove();},2200);
+}
+
+// ── DRAW CARD ─────────────────────────────────────────────────────────────────
+function drawNewCard(){
+  var useTricky=Math.random()<0.25;
+  var lv=getLvl(S.levelId);
+  if(useTricky){
+    S.card={isTricky:true,word:null,tricky:getTricky(S.levelId)};
+  } else {
+    S.card={isTricky:false,word:getWord(S.levelId),tricky:null};
+  }
+  S.cardState="show";
+}
+
+// ── SCREEN: WELCOME ───────────────────────────────────────────────────────────
+function showWelcome(){
+  var app=document.getElementById('app');
+  app.innerHTML="";
+  app.style.cssText="width:100vw;height:100vh;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(160deg,#0D3B22,"+C.green+" 50%,"+C.greenMid+");";
+
+  // Decorative rings
+  for(var i=0;i<4;i++){
+    var ring=el('div',{position:"absolute",borderRadius:"50%",width:(160+i*110)+"px",height:(160+i*110)+"px",border:"1px solid rgba(201,168,76,.1)",top:"50%",left:"50%",transform:"translate(-50%,-50%)"});
+    app.appendChild(ring);
+  }
+
+  var inner=el('div',{position:"relative",zIndex:"10",display:"flex",flexDirection:"column",alignItems:"center",gap:"20px",padding:"0 24px",textAlign:"center",animation:"slideUp .5s ease"});
+
+  // Logo
+  var logo=el('div',{});
+  var t1=el('div',{fontFamily:FF,fontSize:"clamp(2.2rem,8vw,3.8rem)",fontWeight:"700",color:C.cream,textShadow:"2px 3px 10px rgba(0,0,0,.5)",lineHeight:"1.1"},"Harriets");
+  var t2=el('div',{fontFamily:FF,fontSize:"clamp(2.2rem,8vw,3.8rem)",fontWeight:"700",color:C.gold,textShadow:"2px 3px 10px rgba(0,0,0,.5)",lineHeight:"1.1"},"Phonics Quest");
+  var t3=el('div',{fontFamily:LX,fontSize:"clamp(.85rem,3vw,1.1rem)",color:C.greenPale,marginTop:"8px"},"Harriets Reading Adventure 🦊");
+  logo.appendChild(t1);logo.appendChild(t2);logo.appendChild(t3);
+  inner.appendChild(logo);
+
+  // Character
+  var charBox=el('div',{width:"110px",height:"110px",borderRadius:"50%",background:"rgba(201,168,76,.2)",border:"4px solid "+C.gold,display:"flex",alignItems:"center",justifyContent:"center",fontSize:"4rem",boxShadow:"0 6px 24px rgba(0,0,0,.3)",animation:"pulse 2s ease-in-out infinite"});
+  charBox.textContent="🦊";
+  inner.appendChild(charBox);
+
+  // HP display if returning
+  if(S.totalHP>0){
+    var hpBox=el('div',{padding:"10px 24px",borderRadius:"16px",background:"rgba(201,168,76,.2)",border:"2px solid rgba(201,168,76,.4)",display:"flex",alignItems:"center",gap:"10px"});
+    hpBox.appendChild(el('span',{fontSize:"1.4rem"},"🏠"));
+    var hpTxt=el('div',{});
+    hpTxt.appendChild(el('div',{fontFamily:FF,fontSize:"1rem",fontWeight:"700",color:C.goldPale},S.totalHP+" Daddy House Points"));
+    hpTxt.appendChild(el('div',{fontFamily:LX,fontSize:"0.72rem",color:"rgba(232,201,106,.7)"},"Keep collecting! ⭐"));
+    hpBox.appendChild(hpTxt);
+    inner.appendChild(hpBox);
+  }
+
+  // Buttons
+  var btnWrap=el('div',{display:"flex",flexDirection:"column",gap:"12px",width:"100%",maxWidth:"300px"});
+
+  var playBtn=el('button',{fontFamily:FF,fontSize:"1.4rem",fontWeight:"700",padding:"16px 0",borderRadius:"18px",background:"linear-gradient(135deg,"+C.green+","+C.greenMid+")",color:C.cream,border:"3px solid "+C.greenDark,boxShadow:"0 6px 20px rgba(0,0,0,.3)",width:"100%",animation:"pulse 2s ease-in-out 1s infinite"});
+  playBtn.textContent="Let's Play! 🌿";
+  playBtn.onclick=function(){AUD.tap();go({screen:"worldselect"});};
+  btnWrap.appendChild(playBtn);
+
+  var lvlBtn=el('button',{fontFamily:FF,fontSize:"1rem",fontWeight:"600",padding:"11px 0",borderRadius:"14px",background:"rgba(255,255,255,.12)",color:C.goldPale,border:"2px solid rgba(201,168,76,.4)",width:"100%"});
+  lvlBtn.textContent="📚 Choose Level";
+  lvlBtn.onclick=function(){AUD.tap();go({screen:"levelselect"});};
+  btnWrap.appendChild(lvlBtn);
+
+  inner.appendChild(btnWrap);
+
+  // Level badge
+  var lv=getLvl(S.levelId);
+  var badge=el('div',{padding:"6px 16px",borderRadius:"999px",background:"rgba(255,255,255,.1)",border:"1px solid rgba(255,255,255,.2)",fontFamily:LX,fontSize:"0.75rem",color:C.greenPale});
+  badge.textContent="📖 "+lv.phase+" · "+lv.name+" · "+lv.desc;
+  inner.appendChild(badge);
+
+  app.appendChild(inner);
+}
+
+// ── SCREEN: LEVEL SELECT ──────────────────────────────────────────────────────
+function showLevelSelect(){
+  var app=document.getElementById('app');
+  app.innerHTML="";
+  app.style.cssText="width:100vw;height:100vh;position:relative;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(160deg,#0D3B22,"+C.green+");";
+
+  // Header
+  var hdr=el('div',{display:"flex",alignItems:"center",gap:"12px",padding:"16px 20px 10px",flexShrink:"0"});
+  var back=el('button',{fontFamily:LX,fontSize:"0.85rem",padding:"7px 14px",borderRadius:"10px",background:"rgba(255,255,255,.12)",color:C.cream,border:"none"});
+  back.textContent="← Back";back.onclick=function(){go({screen:"welcome"});};
+  hdr.appendChild(back);
+  hdr.appendChild(el('div',{fontFamily:FF,fontSize:"1.4rem",fontWeight:"700",color:C.gold,flex:"1",textAlign:"center"},"Choose Level 📚"));
+  hdr.appendChild(el('div',{width:"60px"}));
+  app.appendChild(hdr);
+
+  // Scroll list
+  var list=el('div',{flex:"1",overflowY:"auto",padding:"10px 16px 20px",display:"flex",flexDirection:"column",gap:"10px"});
+
+  LEVELS.forEach(function(lv){
+    var sel=S.levelId===lv.id;
+    var card=el('div',{padding:"16px 18px",borderRadius:"16px",background:sel?"linear-gradient(135deg,"+C.green+","+C.greenMid+")":"rgba(255,255,255,.08)",border:sel?"3px solid "+C.greenDark:"2px solid rgba(255,255,255,.15)",cursor:"pointer",transition:"transform .15s"});
+    card.onclick=function(){AUD.tap();go({levelId:lv.id,screen:"welcome"});};
+
+    var top=el('div',{display:"flex",alignItems:"center",gap:"10px",marginBottom:"4px"});
+    top.appendChild(el('div',{fontFamily:FF,fontSize:"1.05rem",fontWeight:"700",color:sel?C.cream:C.goldPale},lv.name));
+    var ph=el('span',{fontFamily:LX,fontSize:"0.65rem",padding:"2px 8px",borderRadius:"999px",background:sel?"rgba(255,255,255,.2)":"rgba(201,168,76,.2)",color:sel?C.cream:C.gold});
+    ph.textContent=lv.phase;top.appendChild(ph);
+    card.appendChild(top);
+    card.appendChild(el('div',{fontFamily:LX,fontSize:"0.8rem",color:sel?"rgba(184,217,200,.9)":"rgba(255,255,255,.6)"},lv.desc));
+    card.appendChild(el('div',{fontFamily:LX,fontSize:"0.68rem",color:sel?"rgba(184,217,200,.7)":"rgba(255,255,255,.4)",marginTop:"3px"},"Tricky: "+lv.tricky.slice(0,4).join(", ")+"…"));
+    list.appendChild(card);
+  });
+
+  app.appendChild(list);
+}
+
+// ── SCREEN: WORLD SELECT ──────────────────────────────────────────────────────
+function showWorldSelect(){
+  var app=document.getElementById('app');
+  app.innerHTML="";
+  app.style.cssText="width:100vw;height:100vh;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(160deg,#0D3B22,"+C.green+");";
+
+  var hdr=el('div',{display:"flex",alignItems:"center",padding:"16px 20px 8px",flexShrink:"0"});
+  var back=el('button',{fontFamily:LX,fontSize:"0.85rem",padding:"7px 14px",borderRadius:"10px",background:"rgba(255,255,255,.12)",color:C.cream,border:"none"});
+  back.textContent="← Back";back.onclick=function(){go({screen:"welcome"});};
+  hdr.appendChild(back);
+  hdr.appendChild(el('div',{fontFamily:FF,fontSize:"1.4rem",fontWeight:"700",color:C.gold,flex:"1",textAlign:"center"},"Choose Adventure 🌍"));
+  hdr.appendChild(el('div',{width:"60px"}));
+  app.appendChild(hdr);
+
+  var grid=el('div',{flex:"1",padding:"10px 16px 20px",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"12px",overflowY:"auto"});
+
+  WORLDS.forEach(function(w,idx){
+    var card=el('div',{borderRadius:"20px",padding:"20px 16px",display:"flex",flexDirection:"column",alignItems:"center",gap:"10px",background:w.bg,border:"3px solid rgba(255,255,255,.2)",cursor:"pointer",boxShadow:"0 4px 16px rgba(0,0,0,.3)",transition:"transform .15s"});
+    card.onclick=function(){AUD.tap();go({worldIdx:idx,position:0,sessionHP:0,wordsCorrect:0,wordsTotal:0,screen:"playing"});drawNewCard();render();};
+    card.appendChild(el('div',{fontSize:"3rem"},w.emoji));
+    card.appendChild(el('div',{fontFamily:FF,fontSize:"1rem",fontWeight:"700",color:"white",textAlign:"center",textShadow:"1px 1px 4px rgba(0,0,0,.4)"},w.name));
+    // Progress dots
+    var dots=el('div',{display:"flex",gap:"5px",marginTop:"4px"});
+    for(var i=0;i<6;i++){
+      var d=el('div',{width:"8px",height:"8px",borderRadius:"50%",background:i<(S.position&&S.worldIdx===idx?S.position:0)?"white":"rgba(255,255,255,.3)",border:"1px solid rgba(255,255,255,.5)"});
+      dots.appendChild(d);
+    }
+    card.appendChild(dots);
+    grid.appendChild(card);
+  });
+
+  app.appendChild(grid);
+}
+
+// ── SCREEN: PLAYING ───────────────────────────────────────────────────────────
+function showPlaying(){
+  var app=document.getElementById('app');
+  app.innerHTML="";
+  var world=WORLDS[S.worldIdx];
+  app.style.cssText="width:100vw;height:100vh;overflow:hidden;display:flex;flex-direction:column;"+world.bg+";background-size:cover;";
+
+  // ── TOP BAR ──
+  var topBar=el('div',{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"8px 16px 6px",flexShrink:"0"});
+
+  // Back button
+  var back=el('button',{fontFamily:LX,fontSize:"0.8rem",padding:"6px 12px",borderRadius:"10px",background:"rgba(0,0,0,.25)",color:"white",border:"1px solid rgba(255,255,255,.2)"});
+  back.textContent="← Menu";back.onclick=function(){go({screen:"welcome"});};
+  topBar.appendChild(back);
+
+  // World name
+  topBar.appendChild(el('div',{fontFamily:FF,fontSize:"1rem",fontWeight:"700",color:"white",textShadow:"1px 1px 4px rgba(0,0,0,.5)",textAlign:"center"},world.emoji+" "+world.name));
+
+  // HP badge
+  var hpBadge=el('div',{display:"flex",alignItems:"center",gap:"5px",padding:"5px 10px",borderRadius:"12px",background:"rgba(201,168,76,.3)",border:"2px solid rgba(201,168,76,.5)"});
+  hpBadge.appendChild(el('span',{fontSize:"0.9rem"},"🏠"));
+  hpBadge.appendChild(el('div',{fontFamily:FF,fontSize:"0.9rem",fontWeight:"700",color:C.gold},String(S.totalHP)));
+  topBar.appendChild(hpBadge);
+  app.appendChild(topBar);
+
+  // ── PATH PROGRESS ──
+  var pathWrap=el('div',{padding:"2px 16px 4px",flexShrink:"0"});
+  var pathRow=el('div',{display:"flex",alignItems:"center",justifyContent:"center",gap:"0",position:"relative"});
+
+  for(var i=0;i<6;i++){
+    // Stop circle
+    var done=i<S.position, current=i===S.position;
+    var stop=el('div',{width:current?"48px":"36px",height:current?"48px":"36px",borderRadius:"50%",
+      background:done?"rgba(255,255,255,.9)":current?"white":"rgba(255,255,255,.25)",
+      border:current?"3px solid "+C.gold:"2px solid rgba(255,255,255,.4)",
+      display:"flex",alignItems:"center",justifyContent:"center",
+      fontSize:current?"1.6rem":"1.1rem",
+      boxShadow:current?"0 0 0 4px rgba(201,168,76,.5)":"none",
+      transition:"all .3s",flexShrink:"0",zIndex:"2",position:"relative"});
+    stop.textContent=world.stops[i];
+    pathRow.appendChild(stop);
+    // Connector line
+    if(i<5){
+      var line=el('div',{height:"4px",flex:"1",background:i<S.position?"rgba(255,255,255,.8)":"rgba(255,255,255,.2)",borderRadius:"2px",transition:"background .4s"});
+      pathRow.appendChild(line);
+    }
+  }
+  pathWrap.appendChild(pathRow);
+
+  // Progress label
+  var progLbl=el('div',{fontFamily:LX,fontSize:"0.72rem",color:"rgba(255,255,255,.7)",textAlign:"center",marginTop:"4px"});
+  progLbl.textContent="Stop "+(S.position+1)+" of 6 · "+S.wordsCorrect+" words read";
+  pathWrap.appendChild(progLbl);
+  app.appendChild(pathWrap);
+
+  // ── MAIN CARD ──
+  if(!S.card) drawNewCard();
+  var card=S.card;
+  var isTricky=card.isTricky;
+  var displayWord=isTricky?card.tricky:card.word.w;
+  var lv=getLvl(S.levelId);
+
+  var cardWrap=el('div',{flex:"1",padding:"8px 16px 8px",display:"flex",alignItems:"stretch",overflowY:"auto"});
+  var cardEl=el('div',{flex:"1",borderRadius:"24px",
+    background:"white",
+    border:"4px solid "+(isTricky?C.gold:C.greenDark),
+    boxShadow:"0 8px 32px rgba(0,0,0,.3)",
+    display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"space-between",
+    padding:"12px 16px 10px",
+    animation:"bounceIn .4s ease",
+    overflow:"hidden"});
+
+  // Card top: character + prompt
+  var cardTop=el('div',{display:"flex",alignItems:"center",gap:"12px",width:"100%"});
+  var foxCircle=el('div',{width:"54px",height:"54px",borderRadius:"50%",background:"linear-gradient(135deg,"+C.gold+"44,"+C.goldPale+"22)",border:"3px solid "+C.goldDark,display:"flex",alignItems:"center",justifyContent:"center",fontSize:"2rem",flexShrink:"0"});
+  foxCircle.textContent="🦊";
+  cardTop.appendChild(foxCircle);
+  var promptBox=el('div',{flex:"1"});
+  var promptTitle=el('div',{fontFamily:FF,fontSize:"1rem",fontWeight:"700",color:C.green});
+  promptTitle.textContent=isTricky?"Can you read this tricky word?":"Can you read this word?";
+  promptBox.appendChild(promptTitle);
+  var lv=getLvl(S.levelId);
+  var promptSub=el('div',{fontFamily:LX,fontSize:"0.72rem",color:C.textMute,marginTop:"2px"});
+  promptSub.textContent=lv.name+" · "+lv.desc;
+  promptBox.appendChild(promptSub);
+  cardTop.appendChild(promptBox);
+  cardEl.appendChild(cardTop);
+
+  // Tricky badge
+  if(isTricky){
+    var tBadge=el('div',{padding:"4px 16px",borderRadius:"999px",background:"linear-gradient(135deg,"+C.goldDark+","+C.gold+")",fontFamily:FF,fontSize:"0.75rem",fontWeight:"700",color:C.cream,boxShadow:"0 2px 8px rgba(138,104,32,.3)"});
+    tBadge.textContent="⚠️ Tricky Word — just learn it!";
+    cardEl.appendChild(tBadge);
+  }
+
+  // ── THE WORD — big and beautiful ──
+  var wordSection=el('div',{display:"flex",flexDirection:"column",alignItems:"center",gap:"10px",width:"100%"});
+
+  var wordBox=el('div',{padding:"20px 28px",borderRadius:"18px",background:C.creamAlt,
+    border:"3px dashed "+(isTricky?C.gold:C.creamDark),
+    boxShadow:"inset 0 2px 8px rgba(0,0,0,.06)",width:"100%",textAlign:"center"});
+
+  // Render word with highlighted grapheme
+  function renderWord(){
+    wordBox.innerHTML="";
+    var wp=el('div',{fontFamily:FF,fontWeight:"700",letterSpacing:"3px",lineHeight:"1.1",
+      fontSize:"clamp(2.2rem,10vw,4rem)"});
+    if(isTricky){
+      var sp=el('span',{color:C.goldDark});sp.textContent=displayWord;wp.appendChild(sp);
+    } else {
+      var w=card.word.w,h=card.word.h;
+      var idx=w.toLowerCase().indexOf(h.toLowerCase());
+      if(idx===-1){var sp=el('span',{color:C.green});sp.textContent=w;wp.appendChild(sp);}
+      else{
+        if(idx>0){var b=el('span',{color:C.textDark});b.textContent=w.slice(0,idx);wp.appendChild(b);}
+        var hl=el('span',{color:C.navyMid,
+          textDecoration:"underline",textDecorationColor:C.navyMid,
+          textDecorationThickness:"4px",textUnderlineOffset:"6px",
+          background:C.navyMid+"18",borderRadius:"4px",padding:"0 2px"});
+        hl.textContent=w.slice(idx,idx+h.length);wp.appendChild(hl);
+        if(idx+h.length<w.length){var a=el('span',{color:C.textDark});a.textContent=w.slice(idx+h.length);wp.appendChild(a);}
+      }
+    }
+    wordBox.appendChild(wp);
+  }
+  renderWord();
+  wordSection.appendChild(wordBox);
+
+  // Focus sound label
+  if(!isTricky&&card.word){
+    var focusLbl=el('div',{fontFamily:LX,fontSize:"0.8rem",color:C.textMid,display:"flex",alignItems:"center",gap:"6px"});
+    focusLbl.appendChild(document.createTextNode("Look for the sound: "));
+    var sBadge=el('span',{fontFamily:FF,fontWeight:"700",color:C.navyMid,background:C.navyMid+"18",padding:"3px 10px",borderRadius:"8px",fontSize:"0.9rem"});
+    sBadge.textContent=card.word.h;focusLbl.appendChild(sBadge);
+    wordSection.appendChild(focusLbl);
+  }
+
+  // Hint panel (hidden initially)
+  var hintPanel=el('div',{display:"none",padding:"10px 14px",borderRadius:"12px",background:C.navy+"12",border:"2px solid "+C.navyMid+"33",width:"100%",textAlign:"center"});
+  if(!isTricky&&card.word&&HINTS[card.word.h]){
+    hintPanel.appendChild(el('div',{fontFamily:LX,fontSize:"0.78rem",color:C.navy,fontWeight:"500"},"🔊 "+HINTS[card.word.h]));
+  }
+  wordSection.appendChild(hintPanel);
+
+  // Sounds panel (hidden initially)
+  var soundsPanel=el('div',{display:"none",width:"100%"});
+  soundsPanel.appendChild(el('div',{fontFamily:LX,fontSize:"0.72rem",color:C.textMid,marginBottom:"6px",textAlign:"center"},"Sound it out:"));
+  if(card.word){
+    var sRow=el('div',{display:"flex",justifyContent:"center",gap:"6px",flexWrap:"wrap"});
+    card.word.s.forEach(function(s){
+      var isH=s===card.word.h;
+      var sp=el('span',{fontFamily:FF,padding:"8px 14px",borderRadius:"10px",fontSize:"1.2rem",fontWeight:"700",
+        background:isH?C.navyMid+"28":C.green+"18",color:isH?C.navyMid:C.green,
+        border:"2px solid "+(isH?C.navyMid+"55":C.green+"33"),
+        boxShadow:isH?"0 2px 8px "+C.navyMid+"22":"none"});
+      sp.textContent=s;sRow.appendChild(sp);
+    });
+    soundsPanel.appendChild(sRow);
+  }
+  wordSection.appendChild(soundsPanel);
+
+  cardEl.appendChild(wordSection);
+
+  // ── RESULT feedback (hidden initially) ──
+  var resultPanel=el('div',{display:"none",flexDirection:"column",alignItems:"center",gap:"8px",padding:"12px",borderRadius:"16px",width:"100%",textAlign:"center"});
+  cardEl.appendChild(resultPanel);
+
+  // ── BUTTONS ──
+  var btnArea=el('div',{display:"flex",gap:"10px",width:"100%",flexShrink:"0"});
+  var helpState=0; // 0=not shown, 1=hint shown, 2=sounds shown
+
+  var gotItBtn=el('button',{fontFamily:FF,fontSize:"1.1rem",fontWeight:"700",padding:"16px 0",
+    borderRadius:"14px",background:"linear-gradient(135deg,"+C.green+","+C.greenMid+")",
+    color:C.cream,border:"3px solid "+C.greenDark,flex:"2",
+    boxShadow:"0 4px 14px rgba(27,94,59,.4)"});
+  gotItBtn.textContent="I read it! ✓";
+
+  var helpBtn=el('button',{fontFamily:FF,fontSize:"1rem",fontWeight:"700",padding:"16px 0",
+    borderRadius:"14px",background:"linear-gradient(135deg,"+C.goldDark+","+C.gold+")",
+    color:C.cream,border:"3px solid "+C.goldDark,flex:"1",
+    boxShadow:"0 4px 14px rgba(138,104,32,.3)"});
+  helpBtn.textContent="Help 🔊";
+
+  gotItBtn.onclick=function(){
+    AUD.correct();
+    // Show praise
+    resultPanel.innerHTML="";
+    resultPanel.style.display="flex";
+    resultPanel.style.background="linear-gradient(135deg,#C5DDD022,#C5DDD044)";
+    resultPanel.appendChild(el('div',{fontSize:"2.4rem"},"🌟"));
+    resultPanel.appendChild(el('div',{fontFamily:FF,fontSize:"1.3rem",fontWeight:"700",color:C.green},pick(PRAISE)));
+    wordSection.style.display="none";
+    btnArea.style.display="none";
+
+    var newHP=S.totalHP+1,newSession=S.sessionHP+1;
+    var newCorrect=S.wordsCorrect+1;
+    var newPos=S.position;
+    var newTotal=S.wordsTotal+1;
+
+    // Advance every 3 correct words
+    if(newCorrect>0&&newCorrect%3===0&&newPos<5){newPos++;}
+
+    // HP effects
+    burstStickers();
+    showHPPopup();
+    AUD.hp();
+
+    setTimeout(function(){
+      if(newPos>=6){
+        // World complete!
+        go({totalHP:newHP,sessionHP:newSession,wordsCorrect:newCorrect,wordsTotal:newTotal,position:newPos,screen:"complete"});
+      } else {
+        go({totalHP:newHP,sessionHP:newSession,wordsCorrect:newCorrect,wordsTotal:newTotal,position:newPos});
+        drawNewCard();
+        render();
+      }
+    },1600);
+  };
+
+  helpBtn.onclick=function(){
+    AUD.tap();
+    if(!isTricky&&helpState===0&&HINTS[card.word&&card.word.h]){
+      helpState=1;hintPanel.style.display="block";
+      helpBtn.textContent="Sounds 👁️";
+      helpBtn.style.background="linear-gradient(135deg,"+C.navy+","+C.navyMid+")";
+      helpBtn.style.border="3px solid "+C.navy;
+    } else if(!isTricky&&helpState<=1&&card.word){
+      helpState=2;soundsPanel.style.display="block";hintPanel.style.display="none";
+      helpBtn.textContent="Move on →";
+      helpBtn.style.background="linear-gradient(135deg,"+C.textMid+","+C.textMute+")";
+      helpBtn.style.border="3px solid "+C.textDark;
+    } else {
+      // Move on without HP
+      AUD.wrong();
+      resultPanel.innerHTML="";resultPanel.style.display="flex";
+      resultPanel.style.background="linear-gradient(135deg,"+C.rosePale+",#FEF0F0)";
+      resultPanel.appendChild(el('div',{fontSize:"2rem"},"💪"));
+      resultPanel.appendChild(el('div',{fontFamily:FF,fontSize:"1.2rem",fontWeight:"700",color:C.rose},pick(TRY)));
+      resultPanel.appendChild(el('div',{fontFamily:LX,fontSize:"0.78rem",color:C.textMid,marginTop:"4px"},"Keep practising — you will get it! 🌿"));
+      wordSection.style.display="none";btnArea.style.display="none";
+      setTimeout(function(){
+        go({wordsTotal:S.wordsTotal+1});
+        drawNewCard();render();
+      },1600);
+    }
+  };
+
+  btnArea.appendChild(gotItBtn);btnArea.appendChild(helpBtn);
+
+  // Buttons at the TOP — always visible above any banner
+  var btnWrapper=el('div',{padding:"6px 16px 95px",flexShrink:"0"});
+  btnWrapper.appendChild(btnArea);
+  app.appendChild(btnWrapper);
+
+  cardWrap.appendChild(cardEl);
+  app.appendChild(cardWrap);
+}
+
+// ── SCREEN: WORLD COMPLETE ────────────────────────────────────────────────────
+function showComplete(){
+  var app=document.getElementById('app');
+  app.innerHTML="";
+  var world=WORLDS[S.worldIdx];
+  app.style.cssText="width:100vw;height:100vh;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;"+world.bg+";";
+
+  burstStickers();AUD.complete();
+
+  var inner=el('div',{display:"flex",flexDirection:"column",alignItems:"center",gap:"18px",animation:"bounceIn .5s ease",zIndex:"10",position:"relative"});
+
+  inner.appendChild(el('div',{fontSize:"4.5rem"},"🏆"));
+  inner.appendChild(el('div',{fontFamily:FF,fontSize:"2.2rem",fontWeight:"700",color:"white",textShadow:"2px 3px 10px rgba(0,0,0,.5)"},world.name+" Complete!"));
+  inner.appendChild(el('div',{fontFamily:LX,fontSize:"1rem",color:"rgba(255,255,255,.85)"},"Amazing reading, Harriet! 🌟"));
+
+  // Stats
+  var stats=el('div',{padding:"18px 28px",borderRadius:"20px",background:"rgba(255,255,255,.15)",border:"2px solid rgba(255,255,255,.3)",display:"flex",flexDirection:"column",gap:"10px",width:"100%",maxWidth:"320px"});
+  stats.appendChild(el('div',{fontFamily:FF,fontSize:"1.2rem",fontWeight:"700",color:C.gold},"🏠 "+S.sessionHP+" Daddy House Points earned!"));
+  stats.appendChild(el('div',{fontFamily:LX,fontSize:"0.85rem",color:"rgba(255,255,255,.8)"},"Total all time: "+S.totalHP+" House Points"));
+  stats.appendChild(el('div',{fontFamily:LX,fontSize:"0.85rem",color:"rgba(255,255,255,.8)"},S.wordsCorrect+" words read correctly! 📖"));
+  var msg=S.sessionHP>=8?"Daddy will be INCREDIBLY proud! 🥇":S.sessionHP>=5?"Daddy will be SO proud! 🏅":"Keep practising — great effort! 🌿";
+  stats.appendChild(el('div',{fontFamily:LX,fontSize:"0.8rem",color:C.goldPale},msg));
+  inner.appendChild(stats);
+
+  var btnWrap=el('div',{display:"flex",flexDirection:"column",gap:"10px",width:"100%",maxWidth:"300px"});
+
+  var nextBtn=el('button',{fontFamily:FF,fontSize:"1.15rem",fontWeight:"700",padding:"15px 0",borderRadius:"16px",background:"linear-gradient(135deg,"+C.green+","+C.greenMid+")",color:C.cream,border:"3px solid "+C.greenDark,boxShadow:"0 5px 18px rgba(0,0,0,.3)",width:"100%"});
+  nextBtn.textContent="Next Adventure! 🌍";
+  nextBtn.onclick=function(){go({screen:"worldselect"});};
+  btnWrap.appendChild(nextBtn);
+
+  var homeBtn=el('button',{fontFamily:FF,fontSize:"1rem",fontWeight:"600",padding:"12px 0",borderRadius:"14px",background:"rgba(255,255,255,.15)",color:"white",border:"2px solid rgba(255,255,255,.3)",width:"100%"});
+  homeBtn.textContent="🏠 Home";
+  homeBtn.onclick=function(){go({screen:"welcome"});};
+  btnWrap.appendChild(homeBtn);
+  inner.appendChild(btnWrap);
+  app.appendChild(inner);
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render(){
+  if(S.screen==="welcome") showWelcome();
+  else if(S.screen==="levelselect") showLevelSelect();
+  else if(S.screen==="worldselect") showWorldSelect();
+  else if(S.screen==="playing") showPlaying();
+  else if(S.screen==="complete") showComplete();
+}
+
+render();
+</script>
+</body>
+</html>
